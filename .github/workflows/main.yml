@@ -103,7 +103,7 @@ jobs:
         working-directory: ${{ env.TERRAFORM_DIR }}
 
       - name: 'Upload Terraform Plan'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: tfplan-dev
           path: ${{ env.TERRAFORM_DIR }}/tfplan
