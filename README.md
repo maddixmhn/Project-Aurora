@@ -1,5 +1,7 @@
 # Project Aurora — Azure Infrastructure Automation
 
+> **Deployment safety:** Static CI only. Automatic Azure plan/apply is held pending state and identity review; see [deployment review](docs/DEPLOYMENT-SAFETY.md). No live deployment is implied by CI results.
+
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Terraform](https://img.shields.io/badge/Terraform-≥_1.6-844FBA.svg)](https://www.terraform.io)
 [![Azure](https://img.shields.io/badge/Azure-Infrastructure-0078D4.svg)](https://azure.microsoft.com)
@@ -39,7 +41,7 @@ Azure Load Balancer (Standard, HA)
 |---|---|
 | **Infrastructure as Code** | Terraform (HCL) with modular, reusable components |
 | **Configuration Management** | Ansible — Nginx deployment, security hardening |
-| **CI/CD** | GitHub Actions — security scan, plan, multi-env deploy |
+| **CI/CD** | GitHub Actions — static security scan and validation (deploy held) |
 | **Auto-scaling** | CPU-based scale-out (>75%) and scale-in (<30%), 1–10 instances |
 | **High Availability** | Load Balancer, health probes, fault domains |
 | **Security** | SSH key auth, Key Vault, NSG with least-privilege, WAF-ready |
@@ -47,7 +49,7 @@ Azure Load Balancer (Standard, HA)
 | **Backup & DR** | Recovery Services Vault, daily backup with monthly/yearly retention |
 | **Secure Access** | Azure Bastion — no public VM endpoints |
 | **Encryption** | Infrastructure double encryption, TLS 1.2+, HTTPS-only |
-| **Multi-environment** | Dev → Staging → Production with manual approval gates |
+| **Multi-environment** | Dev / Staging / Production are planned profiles; deployment requires review |
 
 ## Tech Stack
 
@@ -68,46 +70,20 @@ Azure Load Balancer (Standard, HA)
 - [Azure CLI](https://docs.microsoft.com/en-us/cli/azure/install-azure-cli)
 - Azure subscription with [Owner](https://learn.microsoft.com/en-us/azure/role-based-access-control/built-in-roles#owner) or [Contributor](https://learn.microsoft.com/en-us/azure/role-based-access-control/built-in-roles#contributor) access
 
-### 1. Authenticate to Azure
-
-```bash
-az login
-az account set --subscription "<SUBSCRIPTION_ID>"
-```
-
-### 2. Create Terraform State Backend
-
-Replace `YOUR_TFSTATE_RG`, `YOUR_TFSTATE_SA`, and `YOUR_LOCATION` with your own values:
-
-```bash
-az group create --name YOUR_TFSTATE_RG --location YOUR_LOCATION
-az storage account create --name YOUR_TFSTATE_SA --resource-group YOUR_TFSTATE_RG --sku Standard_LRS --allow-blob-public-access false
-az storage container create --name tfstate --account-name YOUR_TFSTATE_SA
-```
-
-Then update `providers.tf` with the names you chose.
-
-### 3. Deploy
-
-```bash
-# Initialize
-make init
-
-# Preview changes
-make plan ENVIRONMENT=dev
-
-# Apply
-make apply ENVIRONMENT=dev
-```
-
-Or step by step:
+### 1. Offline validation (no Azure access)
 
 ```bash
 cd terraform
-terraform init
-TF_VAR_environment=dev TF_VAR_branch_name=$(git rev-parse --abbrev-ref HEAD) terraform plan
-TF_VAR_environment=dev TF_VAR_branch_name=$(git rev-parse --abbrev-ref HEAD) terraform apply
+terraform init -backend=false -input=false -lockfile=readonly
+terraform fmt -check -recursive
+terraform validate
 ```
+
+From the repository root, install the isolated test requirements in a virtual environment and run `python -m unittest discover -s tests -v`. Checkov 3.4.18 can scan the Terraform source without Azure credentials.
+
+### 2. Deployment is held pending review
+
+The deployment backend and privileges were not safe to assume. See [deployment safety](docs/DEPLOYMENT-SAFETY.md) for state/identity and network prerequisites, explicit secret rotation date and existing resource ownership. Do not run plan/apply until approved.
 
 ### 4. Access
 
@@ -123,7 +99,7 @@ Visit `http://<LOAD_BALANCER_IP>` in your browser.
 ## Project Structure
 
 ```
-├── .github/workflows/        # CI/CD pipeline (security scan, plan, apply)
+├── .github/workflows/        # static CI (security scan, validation)
 ├── ansible/
 │   ├── setup.sh              # VM bootstrap script
 │   ├── playbooks/

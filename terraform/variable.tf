@@ -157,3 +157,14 @@ variable "tenant_id" {
   type        = string
   sensitive   = true
 }
+
+variable "admin_secret_expiration_date" {
+  description = "Future UTC expiry of the admin secrets; choose an explicit rotation date before deploying. Example: 2027-03-31T00:00:00Z."
+  type        = string
+  nullable    = false
+
+  validation {
+    condition     = can(formatdate("YYYY-MM-DD", var.admin_secret_expiration_date)) && endswith(var.admin_secret_expiration_date, "Z")
+    error_message = "Provide a valid UTC RFC3339 expiration timestamp ending in Z."
+  }
+}

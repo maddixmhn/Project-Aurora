@@ -35,3 +35,10 @@ resource "azurerm_subnet" "additional" {
   address_prefixes     = var.additional_subnets[count.index].address_prefixes
   service_endpoints    = try(var.additional_subnets[count.index].service_endpoints, null)
 }
+
+
+# Keep the subnet association beside the subnet rather than in a separate graph.
+resource "azurerm_subnet_network_security_group_association" "main" {
+  subnet_id                 = azurerm_subnet.main.id
+  network_security_group_id = var.primary_nsg_id
+}

@@ -64,3 +64,8 @@ variable "tags" {
   type        = map(string)
   default     = {}
 }
+
+variable "primary_nsg_id" {
+  description = "Network security group ID to associate with the primary subnet"
+  type        = string
+}

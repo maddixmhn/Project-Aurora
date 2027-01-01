@@ -1,5 +1,7 @@
 # پروژه آرورا — خودکارسازی زیرساخت ابری Azure
 
+> **ایمنی استقرار:** CI صرفاً استاتیک است. اجرای خودکار plan/apply تا بررسی State و احراز هویت متوقف است. [مستند ایمنی استقرار](docs/DEPLOYMENT-SAFETY.md).
+
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Terraform](https://img.shields.io/badge/Terraform-≥_1.6-844FBA.svg)](https://www.terraform.io)
 [![Azure](https://img.shields.io/badge/Azure-Infrastructure-0078D4.svg)](https://azure.microsoft.com)
@@ -39,7 +41,7 @@ Azure Load Balancer (Standard, HA)
 |---|---|
 | **زیرساخت به‌عنوان کد** | Terraform با ماژول‌های قابل استفاده مجدد |
 | **مدیریت پیکربندی** | Ansible — نصب و پیکربندی Nginx، امن‌سازی |
-| **CI/CD** | GitHub Actions — اسکن امنیتی، plan، استقرار چند-محیطی |
+| **CI/CD** | GitHub Actions — اسکن و اعتبارسنجی استاتیک؛ استقرار متوقف است |
 | **خود-متغیر (Auto-scaling)** | scale-out (>۷۵٪ CPU) و scale-in (<۳۰٪ CPU)، ۱ تا ۱۰ نمونه |
 | **دسترسی بالا** | Load Balancer، health probes، fault domains |
 | **امنیت** | احراز هویت SSH، Key Vault، NSG با کمترین دسترسی |
@@ -68,41 +70,20 @@ Azure Load Balancer (Standard, HA)
 - [Azure CLI](https://docs.microsoft.com/en-us/cli/azure/install-azure-cli)
 - اشتراک Azure با دسترسی [Owner](https://learn.microsoft.com/en-us/azure/role-based-access-control/built-in-roles#owner) یا [Contributor](https://learn.microsoft.com/en-us/azure/role-based-access-control/built-in-roles#contributor)
 
-### ۱. احراز هویت به Azure
-
-```bash
-az login
-az account set --subscription "<SUBSCRIPTION_ID>"
-```
-
- ### ۲. ایجاد بک‌اند Terraform State
-
- مقادیر `YOUR_TFSTATE_RG`، `YOUR_TFSTATE_SA` و `YOUR_LOCATION` را با مقادیر خود جایگزین کنید:
-
- ```bash
- az group create --name YOUR_TFSTATE_RG --location YOUR_LOCATION
- az storage account create --name YOUR_TFSTATE_SA --resource-group YOUR_TFSTATE_RG --sku Standard_LRS --allow-blob-public-access false
- az storage container create --name tfstate --account-name YOUR_TFSTATE_SA
- ```
-
- سپس مقادیر `providers.tf` را با نام‌هایی که انتخاب کرده‌اید به‌روز کنید.
-
-### ۳. استقرار
-
-```bash
-make init
-make plan ENVIRONMENT=dev
-make apply ENVIRONMENT=dev
-```
-
-یا مرحله به مرحله:
+### ۱. اعتبارسنجی بدون دسترسی Azure
 
 ```bash
 cd terraform
-terraform init
-TF_VAR_environment=dev TF_VAR_branch_name=$(git rev-parse --abbrev-ref HEAD) terraform plan
-TF_VAR_environment=dev TF_VAR_branch_name=$(git rev-parse --abbrev-ref HEAD) terraform apply
+terraform init -backend=false -input=false -lockfile=readonly
+terraform fmt -check -recursive
+terraform validate
 ```
+
+آزمون های آفلاین مخزن را با وابستگی های `tests/requirements.txt` در یک محیط مجازی و دستور `python -m unittest discover -s tests -v` اجرا کنید.
+
+### ۲. استقرار پس از بررسی و تأیید
+
+تا بررسی بک اند State، هویت ها، شبکه و تاریخ انقضای مشخص برای اسرار مدیریتی، اجرای plan/apply انجام نشود. [راهنمای استقرار امن](docs/DEPLOYMENT-SAFETY.md).
 
 ### ۴. دسترسی
 
@@ -117,7 +98,7 @@ make output
 ## ساختار پروژه
 
 ```
-├── .github/workflows/        # CI/CD (اسکن امنیتی، plan، apply)
+├── .github/workflows/        # CI استاتیک (اسکن امنیتی، اعتبارسنجی)
 ├── ansible/
 │   ├── setup.sh              # اسکریپت بوت‌استرپ VM
 │   ├── playbooks/
