@@ -20,8 +20,8 @@ help: ## Show this help message
 init: ## Initialize Terraform with backend
 	@cd $(TERRAFORM_DIR) && terraform init
 
-init-local: ## Initialize Terraform without backend (local state)
-	@cd $(TERRAFORM_DIR) && terraform init -backend=false
+init-local: ## Initialize provider schemas for offline static validation
+	@cd $(TERRAFORM_DIR) && terraform init -backend=false -input=false -lockfile=readonly
 
 plan: ## Run terraform plan with environment variables
 	@cd $(TERRAFORM_DIR) && \
@@ -53,9 +53,9 @@ validate: ## Validate Terraform configuration
 
 security-check: ## Run security scanners
 	@echo "Running Checkov..."
-	@cd $(TERRAFORM_DIR) && checkov -d . --framework terraform --quiet || true
+	@cd $(TERRAFORM_DIR) && checkov -d . --framework terraform --quiet
 	@echo "Running tfsec..."
-	@cd $(TERRAFORM_DIR) && tfsec . --no-colour || true
+	@cd $(TERRAFORM_DIR) && tfsec . --no-colour
 
 lint: fmt validate ## Run all linters
 
@@ -63,18 +63,15 @@ lint: fmt validate ## Run all linters
 # Testing
 # ============================================================================
 
-test: ## Run infrastructure tests (requires terratest)
-	@echo "Running infrastructure tests..."
-	@cd tests && go test -v -timeout 30m
+test: ## Run offline Python regression tests (install tests/requirements.txt in a venv)
+	@python -m unittest discover -s tests -v
 
 # ============================================================================
 # Utilities
 # ============================================================================
 
-clean: ## Clean up Terraform files
+clean: ## Delete only local provider cache; never state or backup files
 	@find $(TERRAFORM_DIR) -type d -name '.terraform' -exec rm -rf {} + 2>/dev/null || true
-	@find $(TERRAFORM_DIR) -type f -name 'terraform.tfstate*' -delete 2>/dev/null || true
-	@find $(TERRAFORM_DIR) -type f -name '*.backup' -delete 2>/dev/null || true
 
 graph: ## Generate Terraform dependency graph
 	@cd $(TERRAFORM_DIR) && terraform graph | dot -Tpng > ../docs/architecture/terraform-graph.png

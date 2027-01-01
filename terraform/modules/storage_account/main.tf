@@ -13,6 +13,26 @@ resource "azurerm_storage_account" "main" {
   infrastructure_encryption_enabled = var.infrastructure_encryption_enabled
   tags                              = var.tags
 
+  dynamic "queue_properties" {
+    for_each = var.account_tier == "Standard" && contains(["Storage", "StorageV2"], var.account_kind) ? [1] : []
+    content {
+      logging {
+        delete                = true
+        read                  = true
+        write                 = true
+        version               = "1.0"
+        retention_policy_days = 30
+      }
+    }
+  }
+
+  # Provider 3.x can log out-of-policy SAS requests, but cannot block them.
+  # Disable Shared Key only after dependent workloads are migrated to Entra ID.
+  sas_policy {
+    expiration_period = "0.01:00:00"
+    expiration_action = "Log"
+  }
+
   blob_properties {
     versioning_enabled       = var.blob_versioning_enabled
     change_feed_enabled      = var.blob_change_feed_enabled

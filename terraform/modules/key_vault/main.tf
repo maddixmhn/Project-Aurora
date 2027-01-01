@@ -17,25 +17,52 @@ resource "azurerm_key_vault" "main" {
 }
 
 resource "azurerm_key_vault_secret" "admin_ssh_private_key" {
-  name         = "admin-ssh-private-key"
-  value        = var.admin_ssh_private_key
-  key_vault_id = azurerm_key_vault.main.id
+  name            = "admin-ssh-private-key"
+  value           = var.admin_ssh_private_key
+  key_vault_id    = azurerm_key_vault.main.id
+  content_type    = "application/x-pem-file"
+  expiration_date = var.admin_secret_expiration_date
+
+  lifecycle {
+    precondition {
+      condition     = timecmp(var.admin_secret_expiration_date, timestamp()) > 0
+      error_message = "Set a future secret expiration date and plan rotation before deploying."
+    }
+  }
 
   tags = var.tags
 }
 
 resource "azurerm_key_vault_secret" "admin_ssh_public_key" {
-  name         = "admin-ssh-public-key"
-  value        = var.admin_ssh_public_key
-  key_vault_id = azurerm_key_vault.main.id
+  name            = "admin-ssh-public-key"
+  value           = var.admin_ssh_public_key
+  key_vault_id    = azurerm_key_vault.main.id
+  content_type    = "text/plain"
+  expiration_date = var.admin_secret_expiration_date
+
+  lifecycle {
+    precondition {
+      condition     = timecmp(var.admin_secret_expiration_date, timestamp()) > 0
+      error_message = "Set a future secret expiration date and plan rotation before deploying."
+    }
+  }
 
   tags = var.tags
 }
 
 resource "azurerm_key_vault_secret" "admin_password" {
-  name         = "admin-password"
-  value        = var.admin_password
-  key_vault_id = azurerm_key_vault.main.id
+  name            = "admin-password"
+  value           = var.admin_password
+  key_vault_id    = azurerm_key_vault.main.id
+  content_type    = "text/plain"
+  expiration_date = var.admin_secret_expiration_date
+
+  lifecycle {
+    precondition {
+      condition     = timecmp(var.admin_secret_expiration_date, timestamp()) > 0
+      error_message = "Set a future secret expiration date and plan rotation before deploying."
+    }
+  }
 
   tags = var.tags
 }

@@ -77,3 +77,14 @@ variable "tags" {
   type        = map(string)
   default     = {}
 }
+
+variable "admin_secret_expiration_date" {
+  description = "Operator-managed UTC expiry for the initial admin secrets (RFC3339, ending in Z). Rotate credentials before it expires."
+  type        = string
+  nullable    = false
+
+  validation {
+    condition     = can(formatdate("YYYY-MM-DD", var.admin_secret_expiration_date)) && endswith(var.admin_secret_expiration_date, "Z")
+    error_message = "Provide a valid UTC RFC3339 expiration timestamp ending in Z."
+  }
+}

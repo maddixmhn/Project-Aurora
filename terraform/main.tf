@@ -22,6 +22,7 @@ module "vnet_and_subnet" {
   resource_group_name     = module.resource_group.rg_name
   location                = module.resource_group.location
   tags                    = local.common_tags
+  primary_nsg_id          = module.nsg.nsg_id
 
   additional_subnets = [
     {
@@ -40,8 +41,13 @@ module "nsg" {
   nsg_name            = "Project-Aurora-${var.environment}-nsg"
   resource_group_name = module.resource_group.rg_name
   location            = module.resource_group.location
-  subnet_id           = module.vnet_and_subnet.subnet_id
   tags                = local.common_tags
+}
+
+# Keep existing primary subnet NSG binding under its new owning module address.
+moved {
+  from = module.nsg.azurerm_subnet_network_security_group_association.main
+  to   = module.vnet_and_subnet.azurerm_subnet_network_security_group_association.main
 }
 
 # ============================================================================
@@ -89,9 +95,10 @@ module "key_vault" {
   network_acls_default_action = "Deny"
   network_acls_bypass         = "AzureServices"
 
-  admin_ssh_private_key = tls_private_key.main.private_key_pem
-  admin_ssh_public_key  = tls_private_key.main.public_key_openssh
-  admin_password        = var.admin_password != null ? var.admin_password : one(random_password.admin[*].result)
+  admin_secret_expiration_date = var.admin_secret_expiration_date
+  admin_ssh_private_key        = tls_private_key.main.private_key_pem
+  admin_ssh_public_key         = tls_private_key.main.public_key_openssh
+  admin_password               = var.admin_password != null ? var.admin_password : one(random_password.admin[*].result)
 
   tags = local.common_tags
 }
@@ -205,8 +212,15 @@ module "bastion" {
   bastion_name        = "Project-Aurora-${var.environment}-bastion"
   location            = module.resource_group.location
   resource_group_name = module.resource_group.rg_name
-  vnet_name           = module.vnet_and_subnet.vnet_name
+  bastion_subnet_id   = module.vnet_and_subnet.additional_subnet_ids[0]
   tags                = local.common_tags
+}
+
+# Preserve an existing module-owned subnet when migrating to a single owner.
+# If both addresses exist in state, stop and reconcile them manually before applying.
+moved {
+  from = module.bastion[0].azurerm_subnet.bastion
+  to   = module.vnet_and_subnet.azurerm_subnet.additional[0]
 }
 
 # ============================================================================

@@ -13,11 +13,6 @@ variable "location" {
   type        = string
 }
 
-variable "subnet_id" {
-  description = "The ID of the subnet to associate with the NSG"
-  type        = string
-}
-
 variable "allowed_http_sources" {
   description = "List of source IP prefixes allowed for HTTP"
   type        = list(string)

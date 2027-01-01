@@ -75,11 +75,6 @@ resource "azurerm_network_security_rule" "deny_all_inbound" {
   network_security_group_name = azurerm_network_security_group.main.name
 }
 
-resource "azurerm_subnet_network_security_group_association" "main" {
-  subnet_id                 = var.subnet_id
-  network_security_group_id = azurerm_network_security_group.main.id
-}
-
 resource "azurerm_network_security_group" "app_gateway" {
   count               = var.create_app_gateway_nsg ? 1 : 0
   name                = "${var.nsg_name}-appgw"

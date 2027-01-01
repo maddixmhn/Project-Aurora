@@ -5,6 +5,10 @@ resource "azurerm_recovery_services_vault" "main" {
   sku                 = var.vault_sku
   soft_delete_enabled = true
 
+  identity {
+    type = "SystemAssigned"
+  }
+
   tags = var.tags
 }
 
